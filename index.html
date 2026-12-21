@@ -48,10 +48,10 @@
           <label for="aiEndpoint">Endpoint Claude API</label>
           <input id="aiEndpoint" value="https://api.anthropic.com/v1/messages">
           <div class="grid2">
-            <div><label for="aiModel">Model Claude</label><input id="aiModel" value="claude-3-5-haiku-latest"></div>
+            <div><label for="aiModel">Model Claude</label><input id="aiModel" value="claude-haiku-4-5-20251001"></div>
             <div><label for="aiKey">Claude API key</label><input id="aiKey" type="password" placeholder="Masukkan API key Claude"></div>
           </div>
-          <small>API key dimasukkan langsung dari browser untuk percobaan. Jangan gunakan RPS berisi data rahasia. Untuk produksi, lebih aman memakai server atau proxy agar API key tidak terbuka.</small>
+          <small>Claude API memerlukan akun dan penagihan API tersendiri, bukan sekadar langganan Claude. <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Buat atau cek API key</a>. Key dipakai langsung di browser; jangan gunakan RPS berisi data rahasia.</small>
         </div>
       </div>
       <div class="card">
@@ -125,7 +125,7 @@
     $("add").onclick=()=>{state.meetings.push({materi:"",subcpmk:"",strategi:"",indikator:"",penilaian:"",bobot:"",referensi:""});renderMeetings()};
     $("all").onclick=()=>{state.selected=state.meetings.map((_,i)=>i);renderMeetings()};
     $("none").onclick=()=>{state.selected=[];renderMeetings()};
-    function aiConfig(){return {endpoint:$("aiEndpoint").value.trim().replace(/\/$/,""),model:$("aiModel").value.trim()||"claude-3-5-haiku-latest",key:$("aiKey").value.trim()}}
+    function aiConfig(){return {endpoint:$("aiEndpoint").value.trim().replace(/\/$/,""),model:$("aiModel").value.trim()||"claude-haiku-4-5-20251001",key:$("aiKey").value.trim()}}
     async function askAI(prompt){
       if(window.claude?.json){
         try{return await window.claude.json(prompt)}catch(_){}
