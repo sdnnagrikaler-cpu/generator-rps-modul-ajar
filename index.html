@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Generator RPS ke Modul Ajar</title>
+  <meta name="description" content="Ubah RPS menjadi Modul Ajar per pertemuan secara gratis.">
+  <link rel="icon" href="data:,">
+  <style>
+    :root{--bg:#f3f7fb;--card:#fff;--ink:#10233a;--mut:#65768a;--line:#d8e4ef;--blue:#55b7e8;--orange:#ff7a1a}
+    *{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+    header{background:var(--blue);padding:26px 18px 30px}.wrap{max-width:1180px;margin:auto}
+    header h1{font-family:Outfit,sans-serif;font-size:clamp(30px,5vw,46px);margin:0} header p{margin:8px 0 0;max-width:700px}
+    main{display:grid;grid-template-columns:440px 1fr;gap:18px;max-width:1180px;margin:auto;padding:18px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+    h2{font-family:Outfit,sans-serif;margin:0 0 12px;font-size:21px} h3{font-family:Outfit,sans-serif;margin:18px 0 8px}
+    label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin:10px 0 5px}
+    input,textarea,select{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 10px;background:#fff;color:var(--ink);font:15px Inter,sans-serif}
+    textarea{min-height:85px;resize:vertical} .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+    button{border:1px solid var(--line);border-radius:9px;padding:9px 12px;background:#fff;font-weight:700;cursor:pointer;color:var(--ink)}
+    button.primary{background:var(--orange);border-color:var(--orange);color:#fff} button.dark{background:var(--ink);border-color:var(--ink);color:#fff}
+    button:disabled{opacity:.45;cursor:not-allowed}
+    .meeting{border:1px solid var(--line);border-radius:9px;margin:8px 0}.meeting summary{padding:10px;cursor:pointer}.meeting summary input{width:auto;margin-right:8px}
+    .meeting-body{border-top:1px solid var(--line);padding:10px}.meeting textarea{min-height:55px}
+    #preview{position:sticky;top:12px}.paper{background:#fff;border:1px solid var(--line);border-radius:8px;min-height:520px;padding:45px;max-height:calc(100vh - 140px);overflow:auto;color:#111;font:15px/1.55 "Times New Roman",serif}
+    .doc-title{text-align:center;font-weight:bold;font-size:19px}.doc-sub{text-align:center;margin:3px}
+    .doc-section{font-weight:bold;margin:14px 0 5px}.doc-line{margin:4px 0}.doc-table{border-collapse:collapse;width:100%;margin:7px 0}.doc-table th,.doc-table td{border:1px solid #777;padding:5px;text-align:left;vertical-align:top}
+    .doc-table th{background:#e6eff7}.empty{text-align:center;color:var(--mut);padding-top:190px;font-family:Inter,sans-serif}
+    .tabs{display:flex;gap:6px;overflow:auto;margin-bottom:8px}.tabs button{white-space:nowrap}.tabs button.active{background:var(--ink);color:#fff}
+    .status{min-height:20px;font-size:13px;color:var(--mut)}
+    @media(max-width:900px){main{grid-template-columns:1fr}#preview{position:static}.paper{max-height:none}.grid2{grid-template-columns:1fr}}
+    @media print{header,main>.form-col,.actions,.tabs{display:none!important}main{display:block;padding:0}.paper{border:0;max-height:none;padding:0}}
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><h1>Generator RPS ke Modul Ajar</h1><p>Tempel RPS atau unggah berkas teks, lengkapi identitas dan pertemuan, lalu susun modul siap disunting.</p></div></header>
+  <main>
+    <section class="form-col">
+      <div class="card">
+        <h2>1. Sumber RPS</h2>
+        <label for="file">Unggah RPS (.txt atau .md)</label><input id="file" type="file" accept=".txt,.md,text/plain">
+        <label for="rps">Atau tempel isi RPS</label><textarea id="rps" placeholder="Tempel isi RPS di sini..."></textarea>
+      </div>
+      <div class="card">
+        <h2>2. Identitas mata kuliah</h2>
+        <label>Perguruan Tinggi</label><input id="pt" value="">
+        <div class="grid2"><div><label>Fakultas</label><input id="fak"></div><div><label>Program Studi</label><input id="prodi"></div></div>
+        <label>Mata Kuliah</label><input id="mk" value="">
+        <div class="grid2"><div><label>Kode</label><input id="kode"></div><div><label>SKS</label><input id="sks" type="number" value="3"></div></div>
+        <div class="grid2"><div><label>Semester</label><input id="smt"></div><div><label>Tahun Akademik</label><input id="ta"></div></div>
+        <label>Dosen Pengampu</label><input id="dosen">
+        <label>CPL (satu per baris)</label><textarea id="cpl"></textarea>
+        <label>CPMK (satu per baris)</label><textarea id="cpmk"></textarea>
+      </div>
+      <div class="card">
+        <h2>3. Pertemuan</h2>
+        <div id="meetings"></div>
+        <div class="actions"><button id="add">Tambah pertemuan</button><button id="all">Pilih semua</button><button id="none">Kosongkan pilihan</button></div>
+      </div>
+      <div class="card">
+        <h2>4. Pengaturan</h2>
+        <div class="grid2">
+          <div><label>Model pembelajaran</label><select id="model"><option>Problem Based Learning</option><option>Project Based Learning</option><option>Case Method</option><option>Discovery Learning</option><option>Kooperatif Jigsaw</option><option>Ceramah interaktif dan diskusi</option></select></div>
+          <div><label>Pelaksanaan</label><select id="mode"><option>Luring</option><option>Daring sinkron</option><option>Bauran</option></select></div>
+        </div>
+        <label>Target mahasiswa</label><input id="target">
+        <label>Catatan khusus</label><textarea id="cat"></textarea>
+        <div class="actions"><button class="primary" id="generate">Susun Modul Ajar</button></div>
+        <div class="status" id="status"></div>
+      </div>
+    </section>
+    <section id="preview">
+      <div class="actions">
+        <button class="dark" id="copy" disabled>Salin teks</button>
+        <button id="print" disabled>Cetak / Simpan PDF</button>
+        <button id="download" disabled>Unduh .doc</button>
+      </div>
+      <div class="tabs" id="tabs"></div>
+      <article class="paper" id="paper"><div class="empty"><b>Belum ada modul</b><br>Pilih pertemuan lalu tekan “Susun Modul Ajar”.</div></article>
+    </section>
+  </main>
+  <script>
+    const $=id=>document.getElementById(id);
+    const escapeHtml=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
+    let state={meetings:[{materi:"",subcpmk:"",indikator:"",penilaian:"",bobot:"",referensi:""}],selected:[0],outputs:[],active:0};
+    function lines(s){return String(s||"").split(/\n|;/).map(x=>x.trim()).filter(Boolean)}
+    $("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;$("rps").value=await f.text();$("status").textContent=`Berkas terbaca: ${f.name}`};
+    function renderMeetings(){
+      $("meetings").innerHTML=state.meetings.map((m,i)=>`
+        <details class="meeting" ${i===state.selected[0]?"open":""}>
+          <summary><input type="checkbox" data-select="${i}" ${state.selected.includes(i)?"checked":""}> Pertemuan ${i+1}</summary>
+          <div class="meeting-body">
+            <label>Sub-CPMK</label><textarea data-field="subcpmk" data-i="${i}">${escapeHtml(m.subcpmk)}</textarea>
+            <label>Bahan kajian / materi</label><textarea data-field="materi" data-i="${i}">${escapeHtml(m.materi)}</textarea>
+            <label>Indikator (satu per baris)</label><textarea data-field="indikator" data-i="${i}">${escapeHtml(m.indikator)}</textarea>
+            <label>Bentuk asesmen</label><textarea data-field="penilaian" data-i="${i}">${escapeHtml(m.penilaian)}</textarea>
+            <div class="grid2"><div><label>Bobot</label><input data-field="bobot" data-i="${i}" value="${escapeHtml(m.bobot)}"></div><div><label>Referensi</label><input data-field="referensi" data-i="${i}" value="${escapeHtml(m.referensi)}"></div></div>
+          </div>
+        </details>`).join("");
+    }
+    document.addEventListener("input",e=>{if(e.target.dataset.field){state.meetings[+e.target.dataset.i][e.target.dataset.field]=e.target.value}});
+    document.addEventListener("change",e=>{
+      if(e.target.dataset.select!==undefined){const i=+e.target.dataset.select;state.selected=e.target.checked?[...new Set([...state.selected,i])].sort((a,b)=>a-b):state.selected.filter(x=>x!==i)}
+    });
+    $("add").onclick=()=>{state.meetings.push({materi:"",subcpmk:"",indikator:"",penilaian:"",bobot:"",referensi:""});renderMeetings()};
+    $("all").onclick=()=>{state.selected=state.meetings.map((_,i)=>i);renderMeetings()};
+    $("none").onclick=()=>{state.selected=[];renderMeetings()};
+    function makeModule(i){
+      const m=state.meetings[i], id={pt:$("pt").value,fak:$("fak").value,prodi:$("prodi").value,mk:$("mk").value,kode:$("kode").value,sks:$("sks").value,smt:$("smt").value,ta:$("ta").value,dosen:$("dosen").value};
+      const inds=lines(m.indikator), cpl=lines($("cpl").value), cpmk=lines($("cpmk").value);
+      const model=$("model").value, menit=(+id.sks||3)*50;
+      return {i,id,m,inds,cpl,cpmk,model,menit,mode:$("mode").value,target:$("target").value,cat:$("cat").value};
+    }
+    function listHtml(a){return a.length?a.map((x,j)=>`<div class="doc-line">${j+1}. ${escapeHtml(x)}</div>`).join(""):"<div class=\"doc-line\">-</div>"}
+    function preview(o){
+      const {i,id,m,inds,cpl,cpmk,model,menit,mode,target,cat}=o;
+      return `<div class="doc-title">MODUL AJAR</div><div class="doc-sub">${escapeHtml(id.mk||"Mata Kuliah")} | Pertemuan ${i+1}</div>
+        <div class="doc-section">A. INFORMASI UMUM</div>
+        <table class="doc-table"><tr><td width="35%">Perguruan Tinggi</td><td>${escapeHtml(id.pt||"-")}</td></tr><tr><td>Fakultas</td><td>${escapeHtml(id.fak||"-")}</td></tr><tr><td>Program Studi</td><td>${escapeHtml(id.prodi||"-")}</td></tr><tr><td>Mata Kuliah</td><td>${escapeHtml(id.mk||"-")}</td></tr><tr><td>Kode / SKS</td><td>${escapeHtml(id.kode||"-")} / ${escapeHtml(id.sks||"-")} SKS</td></tr><tr><td>Semester / Tahun Akademik</td><td>${escapeHtml(id.smt||"-")} / ${escapeHtml(id.ta||"-")}</td></tr><tr><td>Dosen</td><td>${escapeHtml(id.dosen||"-")}</td></tr><tr><td>Pertemuan</td><td>${i+1}</td></tr><tr><td>Alokasi Waktu</td><td>${menit} menit tatap muka</td></tr><tr><td>Model / Pelaksanaan</td><td>${escapeHtml(model)} / ${escapeHtml(mode)}</td></tr></table>
+        <div class="doc-section">B. KOMPONEN INTI</div>
+        <b>1. Capaian Pembelajaran Lulusan</b>${listHtml(cpl)}
+        <b>2. Capaian Pembelajaran Mata Kuliah</b>${listHtml(cpmk)}
+        <b>3. Sub-CPMK</b><div class="doc-line">${escapeHtml(m.subcpmk||"-")}</div>
+        <b>4. Indikator</b>${listHtml(inds)}
+        <b>5. Tujuan Pembelajaran</b>${listHtml(inds.map(x=>`Melalui ${model}, mahasiswa mampu ${x.replace(/\.$/,"").toLowerCase()} dengan tepat.`))}
+        <b>6. Materi</b><div class="doc-line">${escapeHtml(m.materi||"-")}</div>
+        <b>7. Kegiatan Pembelajaran</b>
+        <table class="doc-table"><tr><th>Tahap</th><th>Kegiatan Dosen</th><th>Kegiatan Mahasiswa</th><th>Waktu</th></tr>
+        <tr><td>Pendahuluan</td><td>Membuka kelas, melakukan apersepsi, menyampaikan tujuan.</td><td>Menjawab pertanyaan pemantik dan menyiapkan perangkat belajar.</td><td>15 menit</td></tr>
+        <tr><td>Inti: ${escapeHtml(model)}</td><td>Membimbing penyelidikan, diskusi, dan penyelesaian tugas tentang ${escapeHtml(m.materi||"materi pertemuan")}.</td><td>Menganalisis materi, berdiskusi dalam kelompok, dan menyajikan hasil.</td><td>${menit-30} menit</td></tr>
+        <tr><td>Penutup</td><td>Membimbing simpulan, memberi umpan balik, dan menyampaikan tugas lanjutan.</td><td>Menyimpulkan materi dan mengisi refleksi singkat.</td><td>15 menit</td></tr></table>
+        <b>8. Asesmen</b><div class="doc-line">Diagnostik: tanya jawab singkat pada awal pertemuan.</div><div class="doc-line">Formatif: ${escapeHtml(m.penilaian||"Observasi dan hasil diskusi")}.</div><div class="doc-line">Sumatif: penilaian sesuai bobot ${escapeHtml(m.bobot||"-")}.</div>
+        <b>9. Pengayaan dan Remedial</b><div class="doc-line">Pengayaan: kajian tambahan bagi mahasiswa yang telah mencapai tujuan.</div><div class="doc-line">Remedial: bimbingan ulang dan tugas perbaikan bagi mahasiswa yang belum mencapai tujuan.</div>
+        <div class="doc-section">C. LAMPIRAN</div>
+        <b>1. Lembar Kerja Mahasiswa</b><div class="doc-line">Judul: ${escapeHtml(m.materi||"LKM Pertemuan")}</div><div class="doc-line">Tujuan: ${escapeHtml(m.subcpmk||"-")}</div><div class="doc-line">Tugas: Diskusikan indikator materi dengan kelompok, sajikan hasil analisis, dan tuliskan simpulan.</div>
+        <b>2. Daftar Pustaka</b><div class="doc-line">${escapeHtml(m.referensi||"-")}</div>${cat?`<div class="doc-line"><i>Catatan penyusunan: ${escapeHtml(cat)}</i></div>`:""}${target?`<div class="doc-line"><i>Target: ${escapeHtml(target)}</i></div>`:""}`;
+    }
+    function renderOutputs(){
+      if(!state.outputs.length){$("paper").innerHTML='<div class="empty"><b>Belum ada modul</b><br>Pilih pertemuan lalu tekan “Susun Modul Ajar”.</div>';return}
+      state.active=Math.min(state.active,state.outputs.length-1);
+      $("tabs").innerHTML=state.outputs.map((o,j)=>`<button class="${j===state.active?"active":""}" data-tab="${j}">Pertemuan ${o.i+1}</button>`).join("");
+      $("paper").innerHTML=preview(state.outputs[state.active]);["copy","print","download"].forEach(id=>$(id).disabled=false);
+    }
+    $("tabs").onclick=e=>{const b=e.target.closest("[data-tab]");if(!b)return;state.active=+b.dataset.tab;renderOutputs()};
+    $("generate").onclick=()=>{
+      if(!state.selected.length){$("status").textContent="Pilih minimal satu pertemuan.";return}
+      state.outputs=state.selected.map(makeModule);state.active=0;renderOutputs();$("status").textContent=`${state.outputs.length} modul berhasil disusun.`;
+    };
+    $("copy").onclick=async()=>{const text=$("paper").innerText;await navigator.clipboard.writeText(text);$("status").textContent="Teks modul tersalin."};
+    $("print").onclick=()=>window.print();
+    $("download").onclick=()=>{
+      const html=`<!doctype html><html><head><meta charset="utf-8"><title>Modul Ajar</title></head><body style="font-family:Times New Roman;font-size:12pt">${preview(state.outputs[state.active])}</body></html>`;
+      const blob=new Blob([html],{type:"application/msword"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`Modul_Ajar_Pertemuan_${state.outputs[state.active].i+1}.doc`;a.click();URL.revokeObjectURL(a.href);
+    };
+    renderMeetings();
+  </script>
+</body>
+</html>
