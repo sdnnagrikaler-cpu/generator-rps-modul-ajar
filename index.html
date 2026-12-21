@@ -29,6 +29,8 @@
     .doc-table th{background:#e6eff7}.empty{text-align:center;color:var(--mut);padding-top:190px;font-family:Inter,sans-serif}
     .tabs{display:flex;gap:6px;overflow:auto;margin-bottom:8px}.tabs button{white-space:nowrap}.tabs button.active{background:var(--ink);color:#fff}
     .status{min-height:20px;font-size:13px;color:var(--mut)}
+    .ai-box{border:1px solid #b9d7e9;border-radius:10px;padding:10px;margin-top:10px;background:#eef8fd}
+    .ai-box small{display:block;color:var(--mut);line-height:1.45;margin-top:7px}
     @media(max-width:900px){main{grid-template-columns:1fr}#preview{position:static}.paper{max-height:none}.grid2{grid-template-columns:1fr}}
     @media print{header,main>.form-col,.actions,.tabs{display:none!important}main{display:block;padding:0}.paper{border:0;max-height:none;padding:0}}
   </style>
@@ -41,6 +43,16 @@
         <h2>1. Sumber RPS</h2>
         <label for="file">Unggah RPS (.txt atau .md)</label><input id="file" type="file" accept=".txt,.md,text/plain">
         <label for="rps">Atau tempel isi RPS</label><textarea id="rps" placeholder="Tempel isi RPS di sini..."></textarea>
+        <div class="actions"><button class="dark" id="readRps">Baca RPS dengan AI</button></div>
+        <div class="ai-box">
+          <label for="aiEndpoint">Endpoint AI (OpenAI-compatible)</label>
+          <input id="aiEndpoint" value="https://text.pollinations.ai/openai">
+          <div class="grid2">
+            <div><label for="aiModel">Model</label><input id="aiModel" value="openai"></div>
+            <div><label for="aiKey">API key (opsional)</label><input id="aiKey" type="password" placeholder="Kosongkan untuk AI gratis"></div>
+          </div>
+          <small>Default menggunakan AI publik gratis. Jangan masukkan data rahasia atau kredensial ke RPS. API pihak ketiga dapat memproses teks yang dikirim.</small>
+        </div>
       </div>
       <div class="card">
         <h2>2. Identitas mata kuliah</h2>
@@ -52,6 +64,7 @@
         <label>Dosen Pengampu</label><input id="dosen">
         <label>CPL (satu per baris)</label><textarea id="cpl"></textarea>
         <label>CPMK (satu per baris)</label><textarea id="cpmk"></textarea>
+        <div class="actions"><button id="makeCpl">Susun CPL dan CPMK dengan AI</button></div>
       </div>
       <div class="card">
         <h2>3. Pertemuan</h2>
@@ -83,7 +96,7 @@
   <script>
     const $=id=>document.getElementById(id);
     const escapeHtml=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
-    let state={meetings:[{materi:"",subcpmk:"",indikator:"",penilaian:"",bobot:"",referensi:""}],selected:[0],outputs:[],active:0};
+    let state={meetings:[{materi:"",subcpmk:"",strategi:"",indikator:"",penilaian:"",bobot:"",referensi:""}],selected:[0],outputs:[],active:0};
     function lines(s){return String(s||"").split(/\n|;/).map(x=>x.trim()).filter(Boolean)}
     $("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;$("rps").value=await f.text();$("status").textContent=`Berkas terbaca: ${f.name}`};
     function renderMeetings(){
@@ -93,9 +106,11 @@
           <div class="meeting-body">
             <label>Sub-CPMK</label><textarea data-field="subcpmk" data-i="${i}">${escapeHtml(m.subcpmk)}</textarea>
             <label>Bahan kajian / materi</label><textarea data-field="materi" data-i="${i}">${escapeHtml(m.materi)}</textarea>
+            <label>Strategi pembelajaran</label><textarea data-field="strategi" data-i="${i}" placeholder="Contoh: diskusi kasus dan kerja kelompok">${escapeHtml(m.strategi)}</textarea>
             <label>Indikator (satu per baris)</label><textarea data-field="indikator" data-i="${i}">${escapeHtml(m.indikator)}</textarea>
             <label>Bentuk asesmen</label><textarea data-field="penilaian" data-i="${i}">${escapeHtml(m.penilaian)}</textarea>
             <div class="grid2"><div><label>Bobot</label><input data-field="bobot" data-i="${i}" value="${escapeHtml(m.bobot)}"></div><div><label>Referensi</label><input data-field="referensi" data-i="${i}" value="${escapeHtml(m.referensi)}"></div></div>
+            <div class="actions"><button type="button" data-ai-meeting="${i}">Susun 7 komponen dengan AI</button></div>
           </div>
         </details>`).join("");
     }
@@ -103,9 +118,126 @@
     document.addEventListener("change",e=>{
       if(e.target.dataset.select!==undefined){const i=+e.target.dataset.select;state.selected=e.target.checked?[...new Set([...state.selected,i])].sort((a,b)=>a-b):state.selected.filter(x=>x!==i)}
     });
-    $("add").onclick=()=>{state.meetings.push({materi:"",subcpmk:"",indikator:"",penilaian:"",bobot:"",referensi:""});renderMeetings()};
+    document.addEventListener("click",e=>{
+      const btn=e.target.closest("[data-ai-meeting]");
+      if(btn) generateMeetingFields(+btn.dataset.aiMeeting,btn);
+    });
+    $("add").onclick=()=>{state.meetings.push({materi:"",subcpmk:"",strategi:"",indikator:"",penilaian:"",bobot:"",referensi:""});renderMeetings()};
     $("all").onclick=()=>{state.selected=state.meetings.map((_,i)=>i);renderMeetings()};
     $("none").onclick=()=>{state.selected=[];renderMeetings()};
+    function aiConfig(){return {endpoint:$("aiEndpoint").value.trim(),model:$("aiModel").value.trim()||"openai",key:$("aiKey").value.trim()}}
+    async function askAI(prompt){
+      if(window.claude?.json){
+        try{return await window.claude.json(prompt)}catch(_){}
+      }
+      if(window.claude?.use){
+        const ai=await window.claude.use("ai");
+        if(ai?.json)return ai.json(prompt);
+        if(typeof ai==="function"){
+          const r=await ai(prompt);
+          return JSON.parse((r.text||r).replace(/^```(?:json)?/i,"").replace(/```$/,"").trim());
+        }
+      }
+      const cfg=aiConfig();
+      const headers={"Content-Type":"application/json"};
+      if(cfg.key)headers.Authorization=`Bearer ${cfg.key}`;
+      let res;
+      try{
+        res=await fetch(cfg.endpoint,{
+          method:"POST",headers,
+          body:JSON.stringify({model:cfg.model,temperature:0.3,messages:[
+            {role:"system",content:"Jawab hanya dengan JSON valid berbahasa Indonesia. Jangan memakai tanda pisah panjang atau penjelasan di luar JSON."},
+            {role:"user",content:prompt}
+          ]})
+        });
+      }catch(_){
+        throw new Error("Koneksi ke layanan AI gagal. Periksa internet, DNS, CORS endpoint, atau gunakan endpoint AI milik Anda.");
+      }
+      if(!res.ok)throw new Error(`Layanan AI menolak permintaan (${res.status}). Periksa endpoint, model, atau API key.`);
+      const data=await res.json();
+      let text=data.choices?.[0]?.message?.content;
+      if(!text&&typeof data==="string")text=data;
+      if(!text)throw new Error("AI tidak mengembalikan hasil.");
+      text=text.trim().replace(/^```(?:json)?/i,"").replace(/```$/,"").trim();
+      const start=text.indexOf("{"),end=text.lastIndexOf("}");
+      if(start<0||end<start)throw new Error("AI tidak mengembalikan JSON yang dapat dibaca.");
+      return JSON.parse(text.slice(start,end+1));
+    }
+    function cleanList(value){return Array.isArray(value)?value.map(x=>String(x).trim()).filter(Boolean):String(value||"").split(/\n|;/).map(x=>x.trim()).filter(Boolean)}
+    function contextText(){
+      return `Perguruan Tinggi: ${$("pt").value||"-"}
+Fakultas: ${$("fak").value||"-"}
+Program Studi: ${$("prodi").value||"-"}
+Mata Kuliah: ${$("mk").value||"-"}
+Kode: ${$("kode").value||"-"}
+SKS: ${$("sks").value||"-"}
+Semester: ${$("smt").value||"-"}
+CPL saat ini: ${$("cpl").value||"-"}
+CPMK saat ini: ${$("cpmk").value||"-"}
+RPS: ${$("rps").value||"-"}
+Strategi/model saat ini: ${$("model").value}`;
+    }
+    $("makeCpl").onclick=async()=>{
+      const name=$("mk").value.trim();
+      if(!name){$("status").textContent="Isi nama mata kuliah terlebih dahulu.";return}
+      const btn=$("makeCpl");btn.disabled=true;$("status").textContent="AI menyusun CPL dan CPMK...";
+      try{
+        const j=await askAI(`Susun CPL dan CPMK untuk mata kuliah berikut.
+${contextText()}
+Tulis CPL sebagai 3 sampai 5 capaian lulusan yang relevan. Tulis CPMK sebagai 3 sampai 6 capaian mata kuliah yang terukur dan urut.
+Setiap item diawali dengan kode, misalnya "CPL-1:" atau "CPMK-1:".
+Kembalikan HANYA JSON: {"cpl":[""],"cpmk":[""]}`);
+        $("cpl").value=cleanList(j.cpl).join("\n");
+        $("cpmk").value=cleanList(j.cpmk).join("\n");
+        $("status").textContent="CPL dan CPMK berhasil disusun dengan AI.";
+      }catch(e){$("status").textContent=e.message||"AI gagal menyusun CPL dan CPMK."}
+      btn.disabled=false;
+    };
+    $("readRps").onclick=async()=>{
+      const rps=$("rps").value.trim();
+      if(rps.length<20){$("status").textContent="Tempel atau unggah RPS terlebih dahulu.";return}
+      const btn=$("readRps");btn.disabled=true;$("status").textContent="AI membaca dan menstrukturkan RPS...";
+      try{
+        const j=await askAI(`Ekstrak dan susun data RPS berikut.
+${contextText()}
+Tulis identitas yang ditemukan. Untuk CPL dan CPMK, gunakan kode dan susun satu item per baris. Untuk setiap pertemuan, buat subCPMK, materi, strategi, indikator, bentuk asesmen, bobot, dan referensi yang didukung RPS.
+Kembalikan HANYA JSON: {"id":{"pt":"","fak":"","prodi":"","mk":"","kode":"","sks":"","smt":"","ta":"","dosen":""},"cpl":[""],"cpmk":[""],"meetings":[{"subcpmk":"","materi":"","strategi":"","indikator":[""],"penilaian":"","bobot":"","referensi":""}]}
+RPS:
+${rps.slice(0,50000)}`);
+        if(j.id){
+          [["pt","pt"],["fak","fak"],["prodi","prodi"],["mk","mk"],["kode","kode"],["sks","sks"],["smt","smt"],["ta","ta"],["dosen","dosen"]].forEach(([key,id])=>{if(j.id[key])$(id).value=String(j.id[key])});
+        }
+        if(j.cpl?.length)$("cpl").value=cleanList(j.cpl).join("\n");
+        if(j.cpmk?.length)$("cpmk").value=cleanList(j.cpmk).join("\n");
+        if(j.meetings?.length){
+          state.meetings=j.meetings.map((m,i)=>({materi:m.materi||"",subcpmk:m.subcpmk||"",strategi:m.strategi||"",indikator:cleanList(m.indikator).join("\n"),penilaian:m.penilaian||"",bobot:m.bobot||"",referensi:m.referensi||""}));
+          state.selected=[0];renderMeetings();
+        }
+        $("status").textContent=`RPS terbaca dan disusun menjadi ${state.meetings.length} pertemuan.`;
+      }catch(e){$("status").textContent=e.message||"AI gagal membaca RPS."}
+      btn.disabled=false;
+    };
+    async function generateMeetingFields(i,btn){
+      const m=state.meetings[i];
+      btn.disabled=true;$("status").textContent=`AI menyusun komponen pertemuan ${i+1}...`;
+      try{
+        const j=await askAI(`Susun 7 komponen pembelajaran untuk satu pertemuan perguruan tinggi.
+${contextText()}
+Pertemuan: ${i+1}
+Sub-CPMK saat ini: ${m.subcpmk||"-"}
+Materi saat ini: ${m.materi||"-"}
+Strategi saat ini: ${m.strategi||"-"}
+Indikator saat ini: ${m.indikator||"-"}
+Bentuk asesmen saat ini: ${m.penilaian||"-"}
+Bobot saat ini: ${m.bobot||"-"}
+Referensi saat ini: ${m.referensi||"-"}
+Lengkapi komponen secara spesifik, terukur, dan konsisten. Gunakan kata kerja operasional Bloom pada sub-CPMK dan indikator. Strategi menyebut model/metode yang jelas. Bobot disarankan sebagai persentase. Referensi hanya bila layak dan dapat diperiksa.
+Kembalikan HANYA JSON: {"subcpmk":"","materi":"","strategi":"","indikator":[""],"penilaian":"","bobot":"","referensi":""}`);
+        state.meetings[i]={materi:j.materi||m.materi,subcpmk:j.subcpmk||m.subcpmk,strategi:j.strategi||m.strategi,indikator:cleanList(j.indikator).join("\n")||m.indikator,penilaian:j.penilaian||m.penilaian,bobot:j.bobot||m.bobot,referensi:j.referensi||m.referensi};
+        renderMeetings();$("status").textContent=`7 komponen pertemuan ${i+1} berhasil disusun dengan AI.`;
+      }catch(e){$("status").textContent=e.message||"AI gagal menyusun komponen pertemuan."}
+      btn.disabled=false;
+    }
     function makeModule(i){
       const m=state.meetings[i], id={pt:$("pt").value,fak:$("fak").value,prodi:$("prodi").value,mk:$("mk").value,kode:$("kode").value,sks:$("sks").value,smt:$("smt").value,ta:$("ta").value,dosen:$("dosen").value};
       const inds=lines(m.indikator), cpl=lines($("cpl").value), cpmk=lines($("cpmk").value);
@@ -125,13 +257,14 @@
         <b>4. Indikator</b>${listHtml(inds)}
         <b>5. Tujuan Pembelajaran</b>${listHtml(inds.map(x=>`Melalui ${model}, mahasiswa mampu ${x.replace(/\.$/,"").toLowerCase()} dengan tepat.`))}
         <b>6. Materi</b><div class="doc-line">${escapeHtml(m.materi||"-")}</div>
-        <b>7. Kegiatan Pembelajaran</b>
+        <b>7. Strategi Pembelajaran</b><div class="doc-line">${escapeHtml(m.strategi||model)}</div>
+        <b>8. Kegiatan Pembelajaran</b>
         <table class="doc-table"><tr><th>Tahap</th><th>Kegiatan Dosen</th><th>Kegiatan Mahasiswa</th><th>Waktu</th></tr>
         <tr><td>Pendahuluan</td><td>Membuka kelas, melakukan apersepsi, menyampaikan tujuan.</td><td>Menjawab pertanyaan pemantik dan menyiapkan perangkat belajar.</td><td>15 menit</td></tr>
         <tr><td>Inti: ${escapeHtml(model)}</td><td>Membimbing penyelidikan, diskusi, dan penyelesaian tugas tentang ${escapeHtml(m.materi||"materi pertemuan")}.</td><td>Menganalisis materi, berdiskusi dalam kelompok, dan menyajikan hasil.</td><td>${menit-30} menit</td></tr>
         <tr><td>Penutup</td><td>Membimbing simpulan, memberi umpan balik, dan menyampaikan tugas lanjutan.</td><td>Menyimpulkan materi dan mengisi refleksi singkat.</td><td>15 menit</td></tr></table>
-        <b>8. Asesmen</b><div class="doc-line">Diagnostik: tanya jawab singkat pada awal pertemuan.</div><div class="doc-line">Formatif: ${escapeHtml(m.penilaian||"Observasi dan hasil diskusi")}.</div><div class="doc-line">Sumatif: penilaian sesuai bobot ${escapeHtml(m.bobot||"-")}.</div>
-        <b>9. Pengayaan dan Remedial</b><div class="doc-line">Pengayaan: kajian tambahan bagi mahasiswa yang telah mencapai tujuan.</div><div class="doc-line">Remedial: bimbingan ulang dan tugas perbaikan bagi mahasiswa yang belum mencapai tujuan.</div>
+        <b>9. Asesmen</b><div class="doc-line">Diagnostik: tanya jawab singkat pada awal pertemuan.</div><div class="doc-line">Formatif: ${escapeHtml(m.penilaian||"Observasi dan hasil diskusi")}.</div><div class="doc-line">Sumatif: penilaian sesuai bobot ${escapeHtml(m.bobot||"-")}.</div>
+        <b>10. Pengayaan dan Remedial</b><div class="doc-line">Pengayaan: kajian tambahan bagi mahasiswa yang telah mencapai tujuan.</div><div class="doc-line">Remedial: bimbingan ulang dan tugas perbaikan bagi mahasiswa yang belum mencapai tujuan.</div>
         <div class="doc-section">C. LAMPIRAN</div>
         <b>1. Lembar Kerja Mahasiswa</b><div class="doc-line">Judul: ${escapeHtml(m.materi||"LKM Pertemuan")}</div><div class="doc-line">Tujuan: ${escapeHtml(m.subcpmk||"-")}</div><div class="doc-line">Tugas: Diskusikan indikator materi dengan kelompok, sajikan hasil analisis, dan tuliskan simpulan.</div>
         <b>2. Daftar Pustaka</b><div class="doc-line">${escapeHtml(m.referensi||"-")}</div>${cat?`<div class="doc-line"><i>Catatan penyusunan: ${escapeHtml(cat)}</i></div>`:""}${target?`<div class="doc-line"><i>Target: ${escapeHtml(target)}</i></div>`:""}`;
