@@ -10,7 +10,7 @@ Aplikasi statis untuk menyusun Modul Ajar per pertemuan berdasarkan RPS.
 - Susun modul menggunakan templat
 - Pratinjau, salin teks, cetak ke PDF, atau unduh berkas Word
 - Baca RPS dan susun CPL, CPMK, Sub-CPMK, materi, strategi, indikator, asesmen, dan bobot dengan AI
-- Mendukung AI gratis bawaan dan API OpenAI-compatible berkeamanan browser
+- Mendukung Claude API melalui input API key di browser
 
 ## Menjalankan
 

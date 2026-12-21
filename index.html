@@ -45,13 +45,13 @@
         <label for="rps">Atau tempel isi RPS</label><textarea id="rps" placeholder="Tempel isi RPS di sini..."></textarea>
         <div class="actions"><button class="dark" id="readRps">Baca RPS dengan AI</button></div>
         <div class="ai-box">
-          <label for="aiEndpoint">Endpoint AI (OpenAI-compatible)</label>
-          <input id="aiEndpoint" value="https://text.pollinations.ai/openai">
+          <label for="aiEndpoint">Endpoint Claude API</label>
+          <input id="aiEndpoint" value="https://api.anthropic.com/v1/messages">
           <div class="grid2">
-            <div><label for="aiModel">Model</label><input id="aiModel" value="openai"></div>
-            <div><label for="aiKey">API key (opsional)</label><input id="aiKey" type="password" placeholder="Kosongkan untuk AI gratis"></div>
+            <div><label for="aiModel">Model Claude</label><input id="aiModel" value="claude-3-5-haiku-latest"></div>
+            <div><label for="aiKey">Claude API key</label><input id="aiKey" type="password" placeholder="Masukkan API key Claude"></div>
           </div>
-          <small>Default menggunakan AI publik gratis. Jangan masukkan data rahasia atau kredensial ke RPS. API pihak ketiga dapat memproses teks yang dikirim.</small>
+          <small>API key dimasukkan langsung dari browser untuk percobaan. Jangan gunakan RPS berisi data rahasia. Untuk produksi, lebih aman memakai server atau proxy agar API key tidak terbuka.</small>
         </div>
       </div>
       <div class="card">
@@ -125,7 +125,7 @@
     $("add").onclick=()=>{state.meetings.push({materi:"",subcpmk:"",strategi:"",indikator:"",penilaian:"",bobot:"",referensi:""});renderMeetings()};
     $("all").onclick=()=>{state.selected=state.meetings.map((_,i)=>i);renderMeetings()};
     $("none").onclick=()=>{state.selected=[];renderMeetings()};
-    function aiConfig(){return {endpoint:$("aiEndpoint").value.trim(),model:$("aiModel").value.trim()||"openai",key:$("aiKey").value.trim()}}
+    function aiConfig(){return {endpoint:$("aiEndpoint").value.trim().replace(/\/$/,""),model:$("aiModel").value.trim()||"claude-3-5-haiku-latest",key:$("aiKey").value.trim()}}
     async function askAI(prompt){
       if(window.claude?.json){
         try{return await window.claude.json(prompt)}catch(_){}
@@ -139,24 +139,35 @@
         }
       }
       const cfg=aiConfig();
-      const headers={"Content-Type":"application/json"};
-      if(cfg.key)headers.Authorization=`Bearer ${cfg.key}`;
+      if(!cfg.key)throw new Error("Masukkan Claude API key terlebih dahulu.");
+      const headers={
+        "Content-Type":"application/json",
+        "x-api-key":cfg.key,
+        "anthropic-version":"2023-06-01",
+        "anthropic-dangerous-direct-browser-access":"true"
+      };
       let res;
       try{
         res=await fetch(cfg.endpoint,{
           method:"POST",headers,
-          body:JSON.stringify({model:cfg.model,temperature:0.3,messages:[
-            {role:"system",content:"Jawab hanya dengan JSON valid berbahasa Indonesia. Jangan memakai tanda pisah panjang atau penjelasan di luar JSON."},
-            {role:"user",content:prompt}
-          ]})
+          body:JSON.stringify({
+            model:cfg.model,
+            max_tokens:4096,
+            temperature:0.3,
+            system:"Jawab hanya dengan JSON valid berbahasa Indonesia. Jangan memakai tanda pisah panjang atau penjelasan di luar JSON.",
+            messages:[{role:"user",content:prompt}]
+          })
         });
       }catch(_){
-        throw new Error("Koneksi ke layanan AI gagal. Periksa internet, DNS, CORS endpoint, atau gunakan endpoint AI milik Anda.");
+        throw new Error("Koneksi ke Claude gagal. API key langsung dari browser mungkin diblokir CORS atau jaringan.");
       }
-      if(!res.ok)throw new Error(`Layanan AI menolak permintaan (${res.status}). Periksa endpoint, model, atau API key.`);
+      if(!res.ok){
+        let detail="";
+        try{detail=(await res.json())?.error?.message||""}catch(_){}
+        throw new Error(`Claude menolak permintaan (${res.status}). ${detail||"Periksa model atau API key."}`);
+      }
       const data=await res.json();
-      let text=data.choices?.[0]?.message?.content;
-      if(!text&&typeof data==="string")text=data;
+      let text=data.content?.map(part=>part.text||"").join("")||"";
       if(!text)throw new Error("AI tidak mengembalikan hasil.");
       text=text.trim().replace(/^```(?:json)?/i,"").replace(/```$/,"").trim();
       const start=text.indexOf("{"),end=text.lastIndexOf("}");
